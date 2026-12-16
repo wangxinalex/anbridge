@@ -2,11 +2,11 @@ import type { SortKey, SortDirection } from "./sort.js";
 import { renderFileList } from "./file-list.js";
 import { createIcon } from "./icons.js";
 import { listenForConfirmations } from "./confirmation-dialog.js";
-import type { Device, DroidDropAPI, FileEntry } from "./shared/types.js";
+import type { Device, AnBridgeAPI, FileEntry } from "./shared/types.js";
 
 declare global {
   interface Window {
-    droiddrop: DroidDropAPI;
+    anbridge: AnBridgeAPI;
   }
 }
 
@@ -102,7 +102,7 @@ function renderDevices() {
 async function refreshDevices(quiet = false, openFirst = false) {
   if (state.busy) return;
   try {
-    state.devices = await window.droiddrop.devices();
+    state.devices = await window.anbridge.devices();
     if (
       state.serial &&
       !state.devices.some(
@@ -142,7 +142,7 @@ function selectDevice(device: Device) {
   button("screenshot").classList.remove("hidden");
   updateMirrorButton();
   const revision = mirrorRevision;
-  void window.droiddrop
+  void window.anbridge
     .isMirroring(device.serial)
     .then((active) => {
       if (revision !== mirrorRevision) return;
@@ -170,7 +170,7 @@ async function loadFiles() {
   $("file-empty").textContent = "正在读取文件…";
   $("file-empty").classList.remove("hidden");
   try {
-    const entries = await window.droiddrop.files(serial, dir);
+    const entries = await window.anbridge.files(serial, dir);
     // 用户可能已切换设备或目录；忽略较早请求的结果。
     if (request !== state.request) return;
     $("file-count").textContent = `${entries.length} 项`;
@@ -254,7 +254,7 @@ function updateMirrorButton() {
   control.setAttribute("aria-pressed", String(active));
 }
 
-window.droiddrop.onMirrorState(({ serial, active, error }) => {
+window.anbridge.onMirrorState(({ serial, active, error }) => {
   mirrorRevision++;
   if (active) activeMirrors.add(serial);
   else activeMirrors.delete(serial);
@@ -268,8 +268,8 @@ $("mirror").addEventListener("click", async () => {
   mirrorPending = true;
   updateMirrorButton();
   try {
-    if (activeMirrors.has(serial)) await window.droiddrop.stopMirror(serial);
-    else await window.droiddrop.startMirror(serial);
+    if (activeMirrors.has(serial)) await window.anbridge.stopMirror(serial);
+    else await window.anbridge.startMirror(serial);
   } catch (error) {
     toast(errorMessage(error), true);
   } finally {
@@ -282,7 +282,7 @@ async function takeScreenshot() {
   if (state.busy || !state.serial) return;
   setBusy(true, "正在截屏…");
   try {
-    const { filename } = await window.droiddrop.captureScreenshot(state.serial);
+    const { filename } = await window.anbridge.captureScreenshot(state.serial);
     toast(`截屏已保存到“下载”文件夹\n${filename}`);
   } catch (error) {
     toast(errorMessage(error), true);
@@ -296,7 +296,7 @@ async function upload() {
   if (state.busy || !state.serial) return;
   setBusy(true, "正在发送文件…");
   try {
-    const result = await window.droiddrop.push(state.serial, state.path);
+    const result = await window.anbridge.push(state.serial, state.path);
     if (!result.canceled) {
       toast(
         result.completed
@@ -316,7 +316,7 @@ async function download(entry: FileEntry) {
   if (state.busy || !state.serial) return;
   setBusy(true, "正在保存到 Mac…");
   try {
-    const result = await window.droiddrop.pull(state.serial, entry);
+    const result = await window.anbridge.pull(state.serial, entry);
     if (!result.canceled) toast(`已保存到 ${result.destination}`);
   } catch (error) {
     toast(errorMessage(error), true);
@@ -328,7 +328,7 @@ async function remove(entry: FileEntry) {
   if (state.busy || !state.serial) return;
   setBusy(true, "正在删除…");
   try {
-    const result = await window.droiddrop.removeEntry(
+    const result = await window.anbridge.removeEntry(
       state.serial,
       state.path,
       entry,
@@ -353,7 +353,7 @@ function openRename(entry: FileEntry) {
   input("rename-name").select();
 }
 
-listenForConfirmations(window.droiddrop);
+listenForConfirmations(window.anbridge);
 
 $("cancel-rename").addEventListener("click", () =>
   dialog("rename-dialog").close(),
@@ -378,7 +378,7 @@ $("rename-form").addEventListener("submit", async (event) => {
   setBusy(true, "正在重命名…");
   button("confirm-rename").disabled = true;
   try {
-    await window.droiddrop.renameEntry(
+    await window.anbridge.renameEntry(
       target.serial,
       target.dir,
       target.name,
@@ -410,7 +410,7 @@ $("folder-form").addEventListener("submit", async (event) => {
   if (state.busy || !state.serial) return;
   setBusy(true, "正在创建文件夹…");
   try {
-    await window.droiddrop.createDirectory(state.serial, state.path, name);
+    await window.anbridge.createDirectory(state.serial, state.path, name);
     toast(`已创建 ${name}`);
     await loadFiles();
   } catch (error) {

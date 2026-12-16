@@ -27,10 +27,10 @@ case "$supplied" in
 esac
 
 shopt -s nullglob
-apps=(dist/mac*/'Droid Bridge.app')
+apps=(dist/mac*/'AnBridge.app')
 images=(dist/*.dmg)
 if [[ ${#apps[@]} -ne 1 || ${#images[@]} -ne 1 ]]; then
-  echo 'Expected exactly one packaged Droid Bridge.app and one DMG.' >&2
+  echo 'Expected exactly one packaged AnBridge.app and one DMG.' >&2
   exit 1
 fi
 

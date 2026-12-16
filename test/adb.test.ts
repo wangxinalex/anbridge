@@ -50,7 +50,7 @@ test("lists a storage path that is a symbolic link", async () => {
   const fs = require("node:fs/promises");
   const os = require("node:os");
   const path = require("node:path");
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-test-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-test-"));
   const oldAdbPath = process.env.ADB_PATH;
   const oldPath = process.env.PATH;
   try {
@@ -84,7 +84,7 @@ test("creates and deletes a device folder with shell-sensitive characters", asyn
   const fs = require("node:fs/promises");
   const os = require("node:os");
   const path = require("node:path");
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-actions-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-actions-"));
   const oldAdbPath = process.env.ADB_PATH;
   try {
     const fakeAdb = path.join(root, "adb");
@@ -134,7 +134,7 @@ test("renames files and folders safely and refuses to overwrite existing names",
   const fs = await import("node:fs/promises");
   const os = await import("node:os");
   const path = await import("node:path");
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-rename-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-rename-"));
   const oldAdbPath = process.env.ADB_PATH;
   const oldPath = process.env.PATH;
   try {

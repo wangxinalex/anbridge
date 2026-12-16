@@ -1,4 +1,4 @@
-# Droid Bridge：从 Figma 设计到代码
+# AnBridge：从 Figma 设计到代码
 
 这个练习以「未连接设备」空状态为例，演示 Figma → MCP → Electron 的完整过程。它修改的是应用中的一块界面，而不是整个应用。
 
@@ -21,7 +21,7 @@
 
 在 Codex 中连接 Figma 后，可以选中 Frame 并复制包含 `node-id` 的链接，然后输入：
 
-> 读取这个 Figma 节点的设计上下文，说明它的布局、颜色和文字，并将它适配到 Droid Bridge 现有的空状态界面。保留现有设备查找行为。
+> 读取这个 Figma 节点的设计上下文，说明它的布局、颜色和文字，并将它适配到 AnBridge 现有的空状态界面。保留现有设备查找行为。
 
 本例中的局部 Frame 节点是 `1:2`，完整窗口节点是 `3:2`。本次实现读取的是局部 Frame：MCP 返回了参考代码、节点信息和截图；参考代码采用 React 和 Tailwind，而本项目是 Electron + 原生 HTML/CSS/TypeScript，因此需要转换，不能直接粘贴。
 

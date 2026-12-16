@@ -31,7 +31,7 @@ export interface MirrorState {
   error?: string;
 }
 
-export interface DroidDropAPI {
+export interface AnBridgeAPI {
   startMirror(serial: string): Promise<void>;
   stopMirror(serial: string): Promise<void>;
   isMirroring(serial: string): Promise<boolean>;

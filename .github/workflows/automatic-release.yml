@@ -104,8 +104,8 @@ jobs:
           merge-multiple: true
       - name: Check both release assets
         run: |
-          test -s "release-assets/Droid Bridge-${RELEASE_VERSION}-arm64.dmg"
-          test -s "release-assets/Droid Bridge-${RELEASE_VERSION}.dmg"
+          test -s "release-assets/AnBridge-${RELEASE_VERSION}-arm64.dmg"
+          test -s "release-assets/AnBridge-${RELEASE_VERSION}.dmg"
         env:
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
       - name: Publish tag, release notes and installers

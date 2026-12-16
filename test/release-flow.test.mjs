@@ -25,7 +25,7 @@ for (const [message, expected] of [
   ["docs: update readme", "release=false\n"],
 ]) {
   test(`release planning from v1.0.3: ${message}`, () => {
-    const temp = mkdtempSync(path.join(os.tmpdir(), "droiddrop-release-test-"));
+    const temp = mkdtempSync(path.join(os.tmpdir(), "anbridge-release-test-"));
     try {
       const repo = path.join(temp, "repo");
       const remote = path.join(temp, "remote.git");
