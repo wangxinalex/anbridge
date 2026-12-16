@@ -9,6 +9,9 @@ class ElementStub {
   title = "";
   src = "";
   alt = "";
+  type = "";
+  checked = false;
+  disabled = false;
   children: ElementStub[] = [];
   attributes: Record<string, string> = {};
   listeners: Record<string, () => void> = {};
@@ -27,6 +30,9 @@ class ElementStub {
   }
   click() {
     this.listeners.click?.();
+  }
+  change() {
+    this.listeners.change?.();
   }
 }
 
@@ -63,18 +69,18 @@ test("file rows use the appropriate Fluent icons and preserve their actions", ()
       },
     );
     const [folderRow, fileRow] = container.children;
-    assert.equal(folderRow.children[0].children[0].tagName, "img");
-    assert.match(folderRow.children[0].children[0].src, /folder\.svg$/);
-    assert.match(fileRow.children[0].children[0].src, /document\.svg$/);
+    assert.equal(folderRow.children[1].children[0].tagName, "img");
+    assert.match(folderRow.children[1].children[0].src, /folder\.svg$/);
+    assert.match(fileRow.children[1].children[0].src, /document\.svg$/);
     assert.deepEqual(
-      fileRow.children[2].children.map((button) =>
+      fileRow.children[3].children.map((button) =>
         button.children[0].src.split("/").pop(),
       ),
       ["download.svg", "edit.svg", "delete.svg"],
     );
-    folderRow.children[0].click();
-    fileRow.children[0].click();
-    fileRow.children[2].children.forEach((button) => button.click());
+    folderRow.children[1].click();
+    fileRow.children[1].click();
+    fileRow.children[3].children.forEach((button) => button.click());
     assert.deepEqual(calls, [
       "open:Documents",
       "download:Notes.txt",
@@ -83,9 +89,61 @@ test("file rows use the appropriate Fluent icons and preserve their actions", ()
       "delete:Notes.txt",
     ]);
     assert.equal(
-      fileRow.children[2].children[0].attributes["aria-label"],
+      fileRow.children[3].children[0].attributes["aria-label"],
       "保存 Notes.txt 到 Mac",
     );
+  } finally {
+    globalThis.document = original;
+  }
+});
+
+test("file checkboxes reflect selection and toggle the selected item", () => {
+  const original = globalThis.document;
+  globalThis.document = {
+    createElement: (tag: string) => new ElementStub(tag),
+  } as unknown as Document;
+  try {
+    const entry: FileEntry = {
+      name: "notes.txt",
+      path: "/sdcard/notes.txt",
+      isDirectory: false,
+      modifiedAt: null,
+    };
+    const container = new ElementStub("div");
+    const changes: Array<[string, boolean]> = [];
+    const render = renderFileList as unknown as (
+      container: HTMLElement,
+      entries: FileEntry[],
+      key: "name",
+      direction: "asc",
+      actions: object,
+      selection: {
+        selected: Set<string>;
+        toggle: (entry: FileEntry, checked: boolean) => void;
+        disabled: boolean;
+      },
+    ) => void;
+    render(
+      container as unknown as HTMLElement,
+      [entry],
+      "name",
+      "asc",
+      { openDirectory() {}, download() {}, rename() {}, remove() {} },
+      {
+        selected: new Set([entry.path]),
+        toggle: (item, checked) => changes.push([item.path, checked]),
+        disabled: false,
+      },
+    );
+    const checkbox = container.children[0].children.find(
+      (child) => child.type === "checkbox",
+    );
+    assert.ok(checkbox, "each entry has a checkbox");
+    assert.equal(checkbox.checked, true);
+    assert.equal(checkbox.attributes["aria-label"], "选择 notes.txt");
+    checkbox.checked = false;
+    checkbox.change();
+    assert.deepEqual(changes, [["/sdcard/notes.txt", false]]);
   } finally {
     globalThis.document = original;
   }

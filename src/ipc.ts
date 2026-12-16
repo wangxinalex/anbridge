@@ -15,8 +15,11 @@ import {
   adb,
   parseDevices,
   listFiles,
-  shellQuote,
-  remoteJoin,
+  uploadFiles,
+  downloadFile,
+  downloadEntries,
+  removeEntries,
+  validateEntries,
   createDirectory,
   removeEntry,
   renameEntry,
@@ -25,7 +28,11 @@ import {
 } from "./adb";
 import { findScrcpy, MirrorManager } from "./mirror";
 import { saveScreenshot } from "./screenshot";
-import type { ConfirmationRequest, EntryInfo } from "./shared/types";
+import type {
+  ConfirmationRequest,
+  EntryInfo,
+  TransferProgress,
+} from "./shared/types";
 
 function windowFor(event: IpcMainInvokeEvent): BrowserWindow {
   const window = BrowserWindow.fromWebContents(event.sender);
@@ -62,8 +69,82 @@ function confirmAction(
   });
 }
 
+function sendFiles(
+  window: BrowserWindow,
+  serial: string,
+  dir: string,
+  files: string[],
+  signal: AbortSignal,
+  report: (progress: TransferProgress) => void,
+): Promise<number> {
+  let progress: TransferProgress = {
+    direction: "upload",
+    name: "",
+    index: 0,
+    total: files.length,
+    percent: null,
+  };
+  return uploadFiles(
+    serial,
+    dir,
+    files,
+    (name) =>
+      confirmAction(window, {
+        action: "replace",
+        message: `设备上已存在“${name}”`,
+        detail: "替换会覆盖设备上的现有文件。",
+      }),
+    {
+      signal,
+      onFile: (name, index, total) => {
+        progress = { direction: "upload", name, index, total, percent: null };
+        report(progress);
+      },
+      onProgress: (percent) => {
+        progress = { ...progress, percent };
+        report(progress);
+      },
+    },
+  );
+}
+
 // 界面通过 preload 暴露的 API 请求这些操作。
 export function registerIpcHandlers(): void {
+  const transfers = new Map<number, AbortController>();
+  const withTransfer = async <T>(
+    window: BrowserWindow,
+    initial: TransferProgress,
+    task: (
+      signal: AbortSignal,
+      report: (progress: TransferProgress) => void,
+    ) => Promise<T>,
+  ): Promise<T | { canceled: true }> => {
+    const contents = window.webContents;
+    if (transfers.has(contents.id)) throw new Error("已有传输正在进行。");
+    const controller = new AbortController();
+    transfers.set(contents.id, controller);
+    const stop = () => controller.abort();
+    window.once("closed", stop);
+    contents.once("render-process-gone", stop);
+    const report = (progress: TransferProgress) => {
+      if (!contents.isDestroyed() && !controller.signal.aborted)
+        contents.send("transfer-progress", progress);
+    };
+    report(initial);
+    try {
+      return await task(controller.signal, report);
+    } catch (error) {
+      if (controller.signal.aborted) return { canceled: true };
+      throw error;
+    } finally {
+      transfers.delete(contents.id);
+      window.removeListener("closed", stop);
+      contents.removeListener("render-process-gone", stop);
+    }
+  };
+  ipcMain.on("cancel-transfer", (event) =>
+    transfers.get(event.sender.id)?.abort(),
+  );
   const executable = findScrcpy(
     app.isPackaged ? process.resourcesPath : undefined,
   );
@@ -148,6 +229,20 @@ export function registerIpcHandlers(): void {
       return { canceled: false };
     },
   );
+  ipcMain.handle(
+    "remove-entries",
+    async (event, serial: string, dir: string, entries: EntryInfo[]) => {
+      validateEntries(dir, entries);
+      const confirmed = await confirmAction(windowFor(event), {
+        action: "delete",
+        message: `删除选中的 ${entries.length} 项？`,
+        detail: "文件和文件夹及其中的所有内容将被永久删除，无法恢复。",
+      });
+      if (!confirmed) return { canceled: true };
+      await removeEntries(serial, dir, entries);
+      return { canceled: false };
+    },
+  );
   ipcMain.handle("push", async (event, serial: string, dir: string) => {
     if (!dir.startsWith("/")) throw new Error("设备路径必须是绝对路径");
     const window = windowFor(event);
@@ -156,31 +251,53 @@ export function registerIpcHandlers(): void {
       properties: ["openFile", "multiSelections"],
     });
     if (selected.canceled) return { canceled: true };
-    let completed = 0;
-    for (const file of selected.filePaths) {
-      const destination = remoteJoin(dir, path.basename(file));
-      const exists =
-        (
-          await adb([
-            "-s",
-            serial,
-            "shell",
-            `if [ -e ${shellQuote(destination)} ]; then echo yes; fi`,
-          ])
-        ).trim() === "yes";
-      if (exists) {
-        const confirmed = await confirmAction(window, {
-          action: "replace",
-          message: `设备上已存在“${path.basename(file)}”`,
-          detail: "替换会覆盖设备上的现有文件。",
-        });
-        if (!confirmed) continue;
-      }
-      await adb(["-s", serial, "push", file, destination]);
-      completed++;
-    }
-    return { completed };
+    return withTransfer(
+      window,
+      {
+        direction: "upload",
+        name: "",
+        index: 0,
+        total: selected.filePaths.length,
+        percent: null,
+      },
+      async (signal, report) => ({
+        completed: await sendFiles(
+          window,
+          serial,
+          dir,
+          selected.filePaths,
+          signal,
+          report,
+        ),
+      }),
+    );
   });
+  ipcMain.handle(
+    "push-dropped",
+    async (event, serial: string, dir: string, files: string[]) => {
+      const window = windowFor(event);
+      return withTransfer(
+        window,
+        {
+          direction: "upload",
+          name: "",
+          index: 0,
+          total: Array.isArray(files) ? files.length : 0,
+          percent: null,
+        },
+        async (signal, report) => ({
+          completed: await sendFiles(
+            window,
+            serial,
+            dir,
+            files,
+            signal,
+            report,
+          ),
+        }),
+      );
+    },
+  );
   ipcMain.handle("pull", async (event, serial: string, entry: EntryInfo) => {
     if (
       !entry.path?.startsWith("/") ||
@@ -215,9 +332,78 @@ export function registerIpcHandlers(): void {
       if (selected.canceled || !selected.filePath) return { canceled: true };
       destination = selected.filePath;
     }
-    await adb(["-s", serial, "pull", entry.path, destination]);
-    return { destination };
+    return withTransfer(
+      window,
+      {
+        direction: "download",
+        name: entry.name,
+        index: 1,
+        total: 1,
+        percent: null,
+      },
+      async (signal, report) => {
+        await downloadFile(serial, entry.path, destination, entry.isDirectory, {
+          signal,
+          onProgress: (percent) =>
+            report({
+              direction: "download",
+              name: entry.name,
+              index: 1,
+              total: 1,
+              percent,
+            }),
+        });
+        return { destination };
+      },
+    );
   });
+  ipcMain.handle(
+    "pull-entries",
+    async (event, serial: string, dir: string, entries: EntryInfo[]) => {
+      validateEntries(dir, entries);
+      const window = windowFor(event);
+      const selected = await dialog.showOpenDialog(window, {
+        title: "选择批量下载的保存位置",
+        properties: ["openDirectory", "createDirectory"],
+      });
+      if (selected.canceled || !selected.filePaths[0])
+        return { canceled: true };
+      const destination = selected.filePaths[0];
+      let progress: TransferProgress = {
+        direction: "download",
+        name: "",
+        index: 0,
+        total: entries.length,
+        percent: null,
+      };
+      return withTransfer(window, progress, async (signal, report) => {
+        const completed = await downloadEntries(
+          serial,
+          dir,
+          entries,
+          destination,
+          {
+            signal,
+            onFile: (entry, index, total) => {
+              progress = {
+                direction: "download",
+                name: entry.name,
+                index,
+                total,
+                percent: null,
+              };
+              report(progress);
+            },
+            onProgress: (percent) => {
+              progress = { ...progress, percent };
+              report(progress);
+            },
+          },
+        );
+        return { completed, destination };
+      });
+    },
+  );
   ipcMain.handle("show-in-folder", (_event, file: string) =>
     shell.showItemInFolder(file),
   );
