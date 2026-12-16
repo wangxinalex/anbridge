@@ -87,6 +87,49 @@
               </button>
             </div>
           </div>
+          <div class="file-tools">
+            <nav class="shortcuts" aria-label="常用目录">
+              <button class="shortcut" type="button" data-directory="/sdcard">
+                存储
+              </button>
+              <button
+                class="shortcut"
+                type="button"
+                data-directory="/sdcard/Download"
+              >
+                下载
+              </button>
+              <button
+                class="shortcut"
+                type="button"
+                data-directory="/sdcard/DCIM"
+              >
+                相机
+              </button>
+              <button
+                class="shortcut"
+                type="button"
+                data-directory="/sdcard/Pictures"
+              >
+                图片
+              </button>
+              <button
+                class="shortcut"
+                type="button"
+                data-directory="/sdcard/Documents"
+              >
+                文档
+              </button>
+            </nav>
+            <input
+              id="file-search"
+              class="file-search"
+              type="search"
+              placeholder="搜索当前文件夹"
+              aria-label="搜索当前文件夹中的文件和文件夹"
+              autocomplete="off"
+            />
+          </div>
           <div class="pathbar">
             <button id="up" class="path-up" title="上一级" aria-label="上一级">
               <img class="icon" src="icons/up.svg" alt="" /></button
@@ -100,7 +143,22 @@
               <img class="icon" src="icons/sync.svg" alt="" />
             </button>
           </div>
+          <p class="drop-hint">也可以将文件拖到这里发送到当前文件夹</p>
+          <div id="selection-actions" class="selection-actions hidden">
+            <span id="selection-count" aria-live="polite"></span>
+            <button id="batch-download" class="button secondary" type="button">
+              下载所选
+            </button>
+            <button id="batch-delete" class="button secondary" type="button">
+              删除所选
+            </button>
+          </div>
           <div class="list-heading">
+            <input
+              id="select-all"
+              type="checkbox"
+              aria-label="选择当前显示的全部项目"
+            />
             <button data-sort="name" class="sort-heading">名称 ↑</button
             ><button data-sort="modifiedAt" class="sort-heading">
               修改时间</button
@@ -111,6 +169,27 @@
             这个文件夹是空的。<br /><span>发送文件，让它出现在这里。</span>
           </div>
         </div>
+      </section>
+      <section
+        id="transfer-panel"
+        class="transfer-panel hidden"
+        aria-label="传输进度"
+      >
+        <div class="transfer-details">
+          <div class="transfer-heading">
+            <strong id="transfer-title">正在传输</strong
+            ><span id="transfer-percent"></span>
+          </div>
+          <div id="transfer-name" class="transfer-name"></div>
+          <progress
+            id="transfer-progress"
+            max="100"
+            aria-label="当前文件传输进度"
+          ></progress>
+        </div>
+        <button id="cancel-transfer" class="button secondary" type="button">
+          取消传输
+        </button>
       </section>
       <footer>
         <span

@@ -2,6 +2,8 @@ import type { SortKey, SortDirection } from "./sort.js";
 import { renderFileList } from "./file-list.js";
 import { createIcon } from "./icons.js";
 import { listenForConfirmations } from "./confirmation-dialog.js";
+import { bindDropZone } from "./drop-zone.js";
+import { FileSearch } from "./file-search.js";
 import type { Device, AnBridgeAPI, FileEntry } from "./shared/types.js";
 
 declare global {
@@ -26,6 +28,8 @@ let renameTarget: { serial: string; dir: string; name: string } | null = null;
 const activeMirrors = new Set<string>();
 let mirrorPending = false;
 let mirrorRevision = 0;
+let transferStarted = false;
+const fileSearch = new FileSearch();
 
 const state: {
   devices: Device[];
@@ -34,7 +38,7 @@ const state: {
   busy: boolean;
   request: number;
   toastTimer: number | undefined;
-  entries: FileEntry[];
+  listStatus: "loading" | "ready" | "error";
   sortKey: SortKey;
   sortDirection: SortDirection;
 } = {
@@ -44,7 +48,7 @@ const state: {
   busy: false,
   request: 0,
   toastTimer: undefined,
-  entries: [],
+  listStatus: "loading",
   sortKey: "name",
   sortDirection: "asc",
 };
@@ -54,7 +58,7 @@ function toast(message: string, isError = false) {
   el.textContent = message;
   el.className = `toast${isError ? " error" : ""}`;
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => el.classList.add("hidden"), 6000);
+  state.toastTimer = window.setTimeout(() => el.classList.add("hidden"), 6000);
 }
 function errorMessage(error: unknown) {
   return (error instanceof Error ? error.message : String(error)).replace(
@@ -110,6 +114,8 @@ async function refreshDevices(quiet = false, openFirst = false) {
       )
     ) {
       state.serial = null;
+      fileSearch.setEntries([]);
+      updateSelection();
       state.request++;
       button("screenshot").classList.add("hidden");
       button("mirror").classList.add("hidden");
@@ -137,6 +143,8 @@ async function refreshDevices(quiet = false, openFirst = false) {
 function selectDevice(device: Device) {
   state.serial = device.serial;
   state.path = "/sdcard";
+  fileSearch.setQuery("");
+  input("file-search").value = "";
   $("title").textContent = deviceName(device);
   $("subtitle").textContent = device.serial;
   button("screenshot").classList.remove("hidden");
@@ -162,8 +170,17 @@ async function loadFiles() {
   const serial = state.serial;
   const dir = state.path;
   if (!serial) return;
-  state.entries = [];
+  state.listStatus = "loading";
+  fileSearch.setEntries([]);
+  updateSelection();
   $("path").textContent = dir;
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-directory]")
+    .forEach((item) => {
+      if (item.dataset.directory === dir)
+        item.setAttribute("aria-current", "location");
+      else item.removeAttribute("aria-current");
+    });
   button("up").disabled = dir === "/";
   $("files").replaceChildren();
   $("file-count").textContent = "";
@@ -173,34 +190,76 @@ async function loadFiles() {
     const entries = await window.anbridge.files(serial, dir);
     // 用户可能已切换设备或目录；忽略较早请求的结果。
     if (request !== state.request) return;
-    $("file-count").textContent = `${entries.length} 项`;
-    $("file-empty").textContent = "这个文件夹是空的。";
-    $("file-empty").classList.toggle("hidden", entries.length > 0);
-    state.entries = entries;
+    state.listStatus = "ready";
+    fileSearch.setEntries(entries);
     renderFiles();
   } catch (error) {
     if (request !== state.request) return;
-    $("file-empty").textContent = "无法读取此文件夹。";
+    state.listStatus = "error";
+    renderFiles();
     toast(errorMessage(error), true);
   }
 }
 function renderFiles() {
+  const entries = fileSearch.visible();
+  if (state.listStatus === "ready") {
+    $("file-count").textContent = fileSearch.query.trim()
+      ? `${entries.length} / ${fileSearch.total} 项`
+      : `${entries.length} 项`;
+    $("file-empty").textContent = fileSearch.query.trim()
+      ? "没有找到匹配的文件或文件夹。"
+      : "这个文件夹是空的。";
+    $("file-empty").classList.toggle("hidden", entries.length > 0);
+  } else {
+    $("file-count").textContent = "";
+    $("file-empty").textContent =
+      state.listStatus === "loading" ? "正在读取文件…" : "无法读取此文件夹。";
+    $("file-empty").classList.remove("hidden");
+  }
   renderFileList(
     $("files"),
-    state.entries,
+    entries,
     state.sortKey,
     state.sortDirection,
     {
       openDirectory: (entry) => {
         if (state.busy) return;
-        state.path = entry.path;
-        loadFiles();
+        navigate(entry.path);
       },
       download,
       rename: openRename,
       remove,
     },
+    {
+      selected: fileSearch.selected,
+      disabled: state.busy,
+      toggle: (entry, checked) => {
+        if (checked) fileSearch.selected.add(entry.path);
+        else fileSearch.selected.delete(entry.path);
+        updateSelection();
+      },
+    },
   );
+  updateSelection();
+}
+function updateSelection() {
+  const count = fileSearch.selected.size;
+  $("selection-actions").classList.toggle("hidden", count === 0);
+  $("selection-count").textContent = `已选择 ${count} 项`;
+  button("batch-download").disabled = state.busy || count === 0;
+  button("batch-delete").disabled = state.busy || count === 0;
+  const all = input("select-all");
+  const visibleCount = fileSearch.visible().length;
+  all.disabled = state.busy || visibleCount === 0;
+  all.checked = visibleCount > 0 && count === visibleCount;
+  all.indeterminate = count > 0 && count < visibleCount;
+}
+function navigate(dir: string) {
+  if (!state.serial || state.busy) return;
+  state.path = dir;
+  fileSearch.setQuery("");
+  input("file-search").value = "";
+  void loadFiles();
 }
 document.querySelectorAll<HTMLButtonElement>("[data-sort]").forEach((button) =>
   button.addEventListener("click", () => {
@@ -233,8 +292,20 @@ function setBusy(busy: boolean, message = "") {
   button("refresh-files").disabled = busy;
   button("refresh").disabled = busy;
   button("screenshot").disabled = busy;
+  input("file-search").disabled = busy;
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-directory]")
+    .forEach((item) => {
+      item.disabled = busy;
+    });
   updateMirrorButton();
   $("browser").classList.toggle("busy", busy);
+  document
+    .querySelectorAll<HTMLInputElement>(".file-select")
+    .forEach((checkbox) => {
+      checkbox.disabled = busy;
+    });
+  updateSelection();
   $("status").textContent = busy
     ? message
     : state.serial
@@ -292,11 +363,14 @@ async function takeScreenshot() {
 }
 $("screenshot").addEventListener("click", takeScreenshot);
 
-async function upload() {
+async function upload(files?: File[]) {
   if (state.busy || !state.serial) return;
+  transferStarted = false;
   setBusy(true, "正在发送文件…");
   try {
-    const result = await window.anbridge.push(state.serial, state.path);
+    const result = files
+      ? await window.anbridge.pushDropped(state.serial, state.path, files)
+      : await window.anbridge.push(state.serial, state.path);
     if (!result.canceled) {
       toast(
         result.completed
@@ -304,22 +378,71 @@ async function upload() {
           : "没有文件被发送",
       );
       await loadFiles();
+    } else if (transferStarted) {
+      toast("传输已取消，设备上可能保留未传完的文件。", true);
+      await loadFiles();
     }
   } catch (error) {
     toast(errorMessage(error), true);
     await loadFiles();
   } finally {
+    $("transfer-panel").classList.add("hidden");
     setBusy(false);
   }
 }
 async function download(entry: FileEntry) {
   if (state.busy || !state.serial) return;
+  transferStarted = false;
   setBusy(true, "正在保存到 Mac…");
   try {
     const result = await window.anbridge.pull(state.serial, entry);
     if (!result.canceled) toast(`已保存到 ${result.destination}`);
+    else if (transferStarted) toast("传输已取消。");
   } catch (error) {
     toast(errorMessage(error), true);
+  } finally {
+    $("transfer-panel").classList.add("hidden");
+    setBusy(false);
+  }
+}
+async function downloadSelection() {
+  if (state.busy || !state.serial || !fileSearch.selected.size) return;
+  const entries = fileSearch.selectedEntries();
+  transferStarted = false;
+  setBusy(true, "正在保存到 Mac…");
+  try {
+    const result = await window.anbridge.pullEntries(
+      state.serial,
+      state.path,
+      entries,
+    );
+    if (!result.canceled)
+      toast(`已下载 ${result.completed} 项到 ${result.destination}`);
+    else if (transferStarted) toast("传输已取消，已下载的项目会保留。");
+  } catch (error) {
+    toast(errorMessage(error), true);
+  } finally {
+    $("transfer-panel").classList.add("hidden");
+    setBusy(false);
+  }
+}
+async function removeSelection() {
+  if (state.busy || !state.serial || !fileSearch.selected.size) return;
+  const entries = fileSearch.selectedEntries();
+  setBusy(true, "正在删除…");
+  try {
+    const result = await window.anbridge.removeEntries(
+      state.serial,
+      state.path,
+      entries,
+    );
+    if (!result.canceled) {
+      toast(`已删除 ${entries.length} 项`);
+      await loadFiles();
+    }
+  } catch (error) {
+    toast(errorMessage(error), true);
+    await loadFiles();
   } finally {
     setBusy(false);
   }
@@ -354,6 +477,27 @@ function openRename(entry: FileEntry) {
 }
 
 listenForConfirmations(window.anbridge);
+
+window.anbridge.onTransferProgress((progress) => {
+  transferStarted = true;
+  $("transfer-panel").classList.remove("hidden");
+  button("cancel-transfer").disabled = false;
+  $("transfer-title").textContent =
+    progress.direction === "upload" ? "正在发送" : "正在下载";
+  $("transfer-name").textContent = progress.name
+    ? `${progress.name}${progress.total > 1 ? `（${progress.index}/${progress.total}）` : ""}`
+    : "正在准备文件…";
+  const bar = $("transfer-progress") as HTMLProgressElement;
+  if (progress.percent === null) bar.removeAttribute("value");
+  else bar.value = progress.percent;
+  $("transfer-percent").textContent =
+    progress.percent === null ? "" : `${progress.percent}%`;
+});
+$("cancel-transfer").addEventListener("click", () => {
+  button("cancel-transfer").disabled = true;
+  $("transfer-title").textContent = "正在取消…";
+  window.anbridge.cancelTransfer();
+});
 
 $("cancel-rename").addEventListener("click", () =>
   dialog("rename-dialog").close(),
@@ -422,10 +566,41 @@ $("folder-form").addEventListener("submit", async (event) => {
 $("refresh").addEventListener("click", () => refreshDevices());
 $("empty-refresh").addEventListener("click", () => refreshDevices(false, true));
 $("refresh-files").addEventListener("click", loadFiles);
-$("upload").addEventListener("click", upload);
+$("upload").addEventListener("click", () => upload());
+$("select-all").addEventListener("change", () => {
+  fileSearch.selectAll(input("select-all").checked);
+  renderFiles();
+});
+$("file-search").addEventListener("input", () => {
+  fileSearch.setQuery(input("file-search").value);
+  renderFiles();
+});
+document
+  .querySelectorAll<HTMLButtonElement>("[data-directory]")
+  .forEach((item) => {
+    item.addEventListener("click", () => {
+      if (item.dataset.directory) navigate(item.dataset.directory);
+    });
+  });
+$("batch-download").addEventListener("click", () => {
+  void downloadSelection();
+});
+$("batch-delete").addEventListener("click", () => {
+  void removeSelection();
+});
+bindDropZone(
+  $("browser"),
+  document,
+  () =>
+    Boolean(
+      state.serial && !state.busy && !document.querySelector("dialog[open]"),
+    ),
+  (files) => {
+    void upload(files);
+  },
+);
 $("up").addEventListener("click", () => {
-  state.path = state.path.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/";
-  loadFiles();
+  navigate(state.path.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/");
 });
 refreshDevices();
 setInterval(() => refreshDevices(true), 5000);

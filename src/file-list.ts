@@ -22,22 +22,42 @@ interface FileActions {
   remove(entry: FileEntry): void;
 }
 
+interface FileSelection {
+  selected: ReadonlySet<string>;
+  toggle(entry: FileEntry, checked: boolean): void;
+  disabled: boolean;
+}
+
 export function renderFileList(
   container: HTMLElement,
   entries: FileEntry[],
   sortKey: SortKey,
   sortDirection: SortDirection,
   actions: FileActions,
+  selection?: FileSelection,
 ): void {
   container.replaceChildren();
   for (const entry of sortEntries(entries, sortKey, sortDirection)) {
-    container.append(createFileRow(entry, actions));
+    container.append(createFileRow(entry, actions, selection));
   }
 }
 
-function createFileRow(entry: FileEntry, actions: FileActions): HTMLDivElement {
+function createFileRow(
+  entry: FileEntry,
+  actions: FileActions,
+  selection?: FileSelection,
+): HTMLDivElement {
   const row = document.createElement("div");
   row.className = "file-row";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.className = "file-select";
+  checkbox.checked = selection?.selected.has(entry.path) ?? false;
+  checkbox.disabled = selection?.disabled ?? false;
+  checkbox.setAttribute("aria-label", `选择 ${entry.name}`);
+  checkbox.addEventListener("change", () =>
+    selection?.toggle(entry, checkbox.checked),
+  );
   const name = document.createElement("button");
   name.className = "file-name";
   const icon = createIcon(
@@ -77,6 +97,6 @@ function createFileRow(entry: FileEntry, actions: FileActions): HTMLDivElement {
   const buttons = document.createElement("div");
   buttons.className = "file-actions";
   buttons.append(downloadButton, renameButton, deleteButton);
-  row.append(name, modified, buttons);
+  row.append(checkbox, name, modified, buttons);
   return row;
 }
