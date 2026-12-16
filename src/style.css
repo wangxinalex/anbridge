@@ -280,6 +280,7 @@ header p {
   background: #115ea3;
 }
 .browser {
+  position: relative;
   height: 100%;
   padding: 15px;
   border: 1px solid #e5e5e5;
@@ -288,12 +289,32 @@ header p {
   display: flex;
   flex-direction: column;
 }
+.drop-hint {
+  margin: 0 0 12px;
+  color: #707070;
+  font-size: 12px;
+}
+.browser.drag-over::after {
+  content: "松开鼠标，发送文件到当前文件夹";
+  position: absolute;
+  inset: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #0f6cbd;
+  border-radius: 6px;
+  background: rgba(235, 246, 255, 0.95);
+  color: #115ea3;
+  font-weight: 600;
+  pointer-events: none;
+}
 .toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 .toolbar h2 {
   margin: 0;
@@ -309,6 +330,50 @@ header p {
   color: #707070;
   font-size: 11px;
   font-weight: 400;
+}
+.file-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shortcut {
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: #616161;
+  font-size: 12px;
+}
+.shortcut:hover {
+  background: #ebf3fc;
+  color: #0f6cbd;
+}
+.shortcut[aria-current="location"] {
+  background: #e4edf7;
+  color: #115ea3;
+  font-weight: 600;
+}
+.file-search {
+  flex: 1 1 170px;
+  max-width: 240px;
+  min-width: 120px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #d1d1d1;
+  border-radius: 6px;
+  background: #fff;
+  color: #242424;
+  font: inherit;
+  font-size: 12px;
 }
 .pathbar {
   display: flex;
@@ -339,9 +404,27 @@ header p {
 .list-heading,
 .file-row {
   display: grid;
-  grid-template-columns: minmax(90px, 1fr) minmax(105px, 135px) 105px;
+  grid-template-columns: 22px minmax(90px, 1fr) minmax(105px, 135px) 105px;
   gap: 6px;
   align-items: center;
+}
+.selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.selection-actions span {
+  flex: 1;
+  color: #616161;
+  font-size: 12px;
+}
+.file-select,
+#select-all {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #0f6cbd;
 }
 .list-heading {
   padding: 20px 8px 10px;
@@ -443,6 +526,42 @@ footer {
   color: #707070;
   font-size: 11px;
 }
+.transfer-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 28px 0;
+  padding: 12px 15px;
+  border: 1px solid #d7e5f3;
+  border-radius: 8px;
+  background: #f7fbff;
+}
+.transfer-details {
+  flex: 1;
+  min-width: 0;
+}
+.transfer-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #115ea3;
+  font-size: 12px;
+}
+.transfer-name {
+  margin-top: 4px;
+  overflow: hidden;
+  color: #616161;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.transfer-details progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  accent-color: #0f6cbd;
+}
 .status-dot {
   display: inline-block;
   width: 6px;
@@ -537,7 +656,7 @@ footer {
   }
   .list-heading,
   .file-row {
-    grid-template-columns: minmax(80px, 1fr) 110px 105px;
+    grid-template-columns: 22px minmax(80px, 1fr) 110px 105px;
     gap: 4px;
   }
   .file-time {

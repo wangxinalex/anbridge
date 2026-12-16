@@ -31,11 +31,21 @@ export interface MirrorState {
   error?: string;
 }
 
+export interface TransferProgress {
+  direction: "upload" | "download";
+  name: string;
+  index: number;
+  total: number;
+  percent: number | null;
+}
+
 export interface AnBridgeAPI {
   startMirror(serial: string): Promise<void>;
   stopMirror(serial: string): Promise<void>;
   isMirroring(serial: string): Promise<boolean>;
   onMirrorState(callback: (state: MirrorState) => void): void;
+  onTransferProgress(callback: (progress: TransferProgress) => void): void;
+  cancelTransfer(): void;
   captureScreenshot(serial: string): Promise<{
     destination: string;
     filename: string;
@@ -56,13 +66,28 @@ export interface AnBridgeAPI {
     dir: string,
     entry: EntryInfo,
   ): Promise<{ canceled: boolean }>;
+  removeEntries(
+    serial: string,
+    dir: string,
+    entries: EntryInfo[],
+  ): Promise<{ canceled: boolean }>;
   push(
     serial: string,
     dir: string,
+  ): Promise<{ canceled?: boolean; completed?: number }>;
+  pushDropped(
+    serial: string,
+    dir: string,
+    files: File[],
   ): Promise<{ canceled?: boolean; completed?: number }>;
   pull(
     serial: string,
     entry: EntryInfo,
   ): Promise<{ canceled?: boolean; destination?: string }>;
+  pullEntries(
+    serial: string,
+    dir: string,
+    entries: EntryInfo[],
+  ): Promise<{ canceled?: boolean; completed?: number; destination?: string }>;
   showInFolder(file: string): Promise<void>;
 }
