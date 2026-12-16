@@ -2,7 +2,7 @@ import { app, BrowserWindow } from "electron";
 import * as path from "node:path";
 import { registerIpcHandlers } from "./ipc";
 
-const productName = "Droid Bridge";
+const productName = "AnBridge";
 
 if (process.platform === "darwin") {
   // Keep the existing Electron profile when changing the native menu name.

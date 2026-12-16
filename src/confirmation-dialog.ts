@@ -1,6 +1,6 @@
-import type { DroidDropAPI } from "./shared/types.js";
+import type { AnBridgeAPI } from "./shared/types.js";
 
-export function listenForConfirmations(api: DroidDropAPI): void {
+export function listenForConfirmations(api: AnBridgeAPI): void {
   const confirmDialog =
     document.querySelector<HTMLDialogElement>("#confirm-dialog")!;
   const confirmButton =

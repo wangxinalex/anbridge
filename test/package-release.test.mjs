@@ -23,7 +23,7 @@ const secrets = {
   APPLE_APP_SPECIFIC_PASSWORD: "test-app-password",
   APPLE_TEAM_ID: "TESTTEAMID",
 };
-const image = "dist/Droid Bridge-2.0.1-arm64.dmg";
+const image = "dist/AnBridge-2.0.1-arm64.dmg";
 
 function runPackaging({ credentials = secrets, status = "Accepted" } = {}) {
   const temp = mkdtempSync(path.join(os.tmpdir(), "bridge-package-test-"));
@@ -41,7 +41,7 @@ const name = require('node:path').basename(process.argv[1]);
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.TEST_COMMANDS, JSON.stringify([name, ...args]) + '\\n');
 if (name === 'npx') {
-  fs.mkdirSync('dist/mac-arm64/Droid Bridge.app', { recursive: true });
+  fs.mkdirSync('dist/mac-arm64/AnBridge.app', { recursive: true });
   fs.writeFileSync(${JSON.stringify(image)}, 'test image');
 }
 if (name === 'xcrun' && args[0] === 'notarytool') {

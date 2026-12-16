@@ -12,15 +12,15 @@ const png = Buffer.from(
 );
 
 test("saves captures directly with unique filenames without overwriting", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-direct-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-direct-"));
   try {
     const time = new Date(2026, 10, 26, 22, 32, 10, 123);
     const first = await saveScreenshot(png, root, time);
     const second = await saveScreenshot(png, root, time);
     assert.notEqual(first, second);
     assert.equal(path.dirname(first), root);
-    assert.equal(path.basename(first), "Droid Bridge-2026-11-26-22-32-10.png");
-    assert.equal(path.basename(second), "Droid Bridge-2026-11-26-22-32-10-1.png");
+    assert.equal(path.basename(first), "AnBridge-2026-11-26-22-32-10.png");
+    assert.equal(path.basename(second), "AnBridge-2026-11-26-22-32-10-1.png");
     assert.deepEqual(await fs.readFile(first), png);
     assert.deepEqual(await fs.readFile(second), png);
   } finally {
@@ -29,7 +29,7 @@ test("saves captures directly with unique filenames without overwriting", async 
 });
 
 test("captures binary PNG from the selected device without altering bytes", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-screen-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-screen-"));
   const old = process.env.ADB_PATH;
   try {
     const fakeAdb = path.join(root, "adb");
@@ -52,7 +52,7 @@ test("captures binary PNG from the selected device without altering bytes", asyn
 });
 
 test("cancelling a screenshot aborts an unresponsive adb process", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-abort-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-abort-"));
   const old = process.env.ADB_PATH;
   try {
     const fakeAdb = path.join(root, "adb");
@@ -70,7 +70,7 @@ test("cancelling a screenshot aborts an unresponsive adb process", async () => {
 });
 
 test("reports save failures without changing existing screenshots", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-save-fail-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-save-fail-"));
   try {
     const existing = path.join(root, "existing.png");
     await fs.writeFile(existing, "original");

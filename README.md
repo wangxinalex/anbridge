@@ -1,4 +1,4 @@
-# Droid Bridge
+# AnBridge
 
 Mac 上的 Android 文件传输与设备镜像工具。通过 ADB 显示连接的真机和模拟器，浏览设备存储、传输文件，并在电脑上查看和操作设备。
 
@@ -11,7 +11,7 @@ npm install
 npm start
 ```
 
-Droid Bridge 会优先查找 `ADB_PATH`、`ANDROID_HOME` 或 `ANDROID_SDK_ROOT`，然后查找 `~/Library/Android/sdk/platform-tools/adb` 和 `PATH` 中的 `adb`。如使用非标准位置，可运行：
+AnBridge 会优先查找 `ADB_PATH`、`ANDROID_HOME` 或 `ANDROID_SDK_ROOT`，然后查找 `~/Library/Android/sdk/platform-tools/adb` 和 `PATH` 中的 `adb`。如使用非标准位置，可运行：
 
 ```sh
 ADB_PATH=/path/to/adb npm start
@@ -45,10 +45,10 @@ npm run dist
 
 凭据齐全时，每个架构的任务都会签名 App 和 DMG，将最终 DMG 提交给 Apple，附上票据，并通过 Gatekeeper 验证后再上传安装包。五项都未配置时继续使用临时签名。仅配置部分凭据，或者签名、公证、票据或磁盘映像校验失败时，发布构建会停止。请勿将凭据提交到仓库。请在对应架构的 Mac 上打包，避免将错误架构的 scrcpy 放入 DMG。
 
-对于确认来自可信来源、但未公证的安装包，如果 macOS 阻止打开，可先将 Droid Bridge 拖到“应用程序”，再在终端中仅移除该应用的下载隔离标记：
+对于确认来自可信来源、但未公证的安装包，如果 macOS 阻止打开，可先将 AnBridge 拖到“应用程序”，再在终端中仅移除该应用的下载隔离标记：
 
 ```sh
-/usr/bin/xattr -dr com.apple.quarantine '/Applications/Droid Bridge.app'
+/usr/bin/xattr -dr com.apple.quarantine '/Applications/AnBridge.app'
 ```
 
 这会跳过 macOS 对该应用的下载来源验证；只对信任的安装包使用。也可以先尝试 [Apple 说明的“仍要打开”操作](https://support.apple.com/zh-cn/102445)。

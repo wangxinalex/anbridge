@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { MirrorManager, type MirrorState } from "../src/mirror";
 
 test("starts one mirror per selected device and stops it cleanly", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "droiddrop-mirror-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "anbridge-mirror-"));
   let manager: MirrorManager | undefined;
   try {
     const executable = path.join(root, "scrcpy");
@@ -61,7 +61,7 @@ test("starts one mirror per selected device and stops it cleanly", async () => {
 
 test("reports launch failure when the mirror executable is missing", async () => {
   const manager = new MirrorManager(
-    { executable: "/missing/droiddrop-scrcpy", adb: "adb" },
+    { executable: "/missing/anbridge-scrcpy", adb: "adb" },
     () => {},
   );
   await assert.rejects(manager.start("device-123"));
@@ -70,7 +70,7 @@ test("reports launch failure when the mirror executable is missing", async () =>
 
 test("reports an unexpected mirror exit and clears the device state", async () => {
   const root = await fs.mkdtemp(
-    path.join(os.tmpdir(), "droiddrop-mirror-error-"),
+    path.join(os.tmpdir(), "anbridge-mirror-error-"),
   );
   try {
     const executable = path.join(root, "scrcpy");

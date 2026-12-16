@@ -1,11 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   ConfirmationRequest,
-  DroidDropAPI,
+  AnBridgeAPI,
   EntryInfo,
   MirrorState,
 } from "./shared/types";
-const api: DroidDropAPI = {
+const api: AnBridgeAPI = {
   startMirror: (serial: string) => ipcRenderer.invoke("start-mirror", serial),
   stopMirror: (serial: string) => ipcRenderer.invoke("stop-mirror", serial),
   isMirroring: (serial: string) => ipcRenderer.invoke("is-mirroring", serial),
@@ -42,4 +42,4 @@ const api: DroidDropAPI = {
   showInFolder: (file: string) => ipcRenderer.invoke("show-in-folder", file),
 };
 
-contextBridge.exposeInMainWorld("droiddrop", api);
+contextBridge.exposeInMainWorld("anbridge", api);

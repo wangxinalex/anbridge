@@ -1,5 +1,5 @@
 {
-  "name": "droiddrop",
+  "name": "anbridge",
   "version": "2.0.1",
   "description": "Move files between your Mac and Android devices with ADB",
   "main": "build/node/src/main.js",
@@ -20,8 +20,8 @@
     "typescript": "^7.0.2"
   },
   "build": {
-    "appId": "com.droiddrop.app",
-    "productName": "Droid Bridge",
+    "appId": "com.anbridge.app",
+    "productName": "AnBridge",
     "files": [
       "build/**/*",
       "!build/scrcpy/**/*",

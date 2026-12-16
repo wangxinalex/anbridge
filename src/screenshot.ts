@@ -22,7 +22,7 @@ export async function saveScreenshot(
   const timestamp = `${date}-${time}`;
 
   for (let suffix = 0; ; suffix++) {
-    const name = `Droid Bridge-${timestamp}${suffix ? `-${suffix}` : ""}.png`;
+    const name = `AnBridge-${timestamp}${suffix ? `-${suffix}` : ""}.png`;
     const destination = path.join(directory, name);
     let file;
     try {
